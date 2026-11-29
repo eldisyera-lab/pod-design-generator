@@ -99,7 +99,19 @@ function neutralizeGarmentTexture(entry){
  const vertexAt=(face,corner)=>index?index.getX(face*3+corner):face*3+corner;
  for(let face=0;face<faceCount;face++){const a=vertexAt(face,0),b=vertexAt(face,1),c=vertexAt(face,2);mc.beginPath();mc.moveTo(uv.getX(a)*w,(1-uv.getY(a))*h);mc.lineTo(uv.getX(b)*w,(1-uv.getY(b))*h);mc.lineTo(uv.getX(c)*w,(1-uv.getY(c))*h);mc.closePath();mc.fill()}
  const maskData=mc.getImageData(0,0,w,h).data;
- for(let i=0;i<data.length;i+=4){if(maskData[i+3]===0)continue;const gray=Math.round(.2126*data[i]+.7152*data[i+1]+.0722*data[i+2]);data[i]=data[i+1]=data[i+2]=gray}
+ let luminanceSum=0,luminanceCount=0;
+ for(let i=0;i<data.length;i+=4){if(maskData[i+3]===0)continue;const gray=.2126*data[i]+.7152*data[i+1]+.0722*data[i+2];luminanceSum+=gray;luminanceCount++}
+ if(!luminanceCount)return false;
+ const meanLuminance=luminanceSum/luminanceCount;
+ // Neutralize the source hue and remap its low blue-texture brightness to a bright,
+ // neutral textile value. The remaining variation preserves folds and fabric shading.
+ for(let i=0;i<data.length;i+=4){
+  if(maskData[i+3]===0)continue;
+  const gray=.2126*data[i]+.7152*data[i+1]+.0722*data[i+2];
+  const shade=Math.max(.70,Math.min(1,(.90+(gray-meanLuminance)/130)));
+  const value=Math.round(shade*255);
+  data[i]=data[i+1]=data[i+2]=value;
+ }
  ctx.putImageData(pixels,0,0);const neutral=sourceMap.clone();neutral.image=canvas;neutral.needsUpdate=true;neutral.colorSpace=THREE.SRGBColorSpace;material.userData.printStudioNeutralMap=neutral;material.map=neutral;material.needsUpdate=true;return true
 }
 function isTextilePixel(r,g,b){
