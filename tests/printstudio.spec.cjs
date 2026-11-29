@@ -130,7 +130,8 @@ test('dedicated male-avatar viewer is wired and fails closed for unknown GLB str
   expect(source).toContain('material.name !== "Cloth_tshirt"');
   expect(source).toContain('raycaster.intersectObject(garment, false)');
   expect(source).toContain('buildGarmentUvMask');
-  expect(source).toContain('document.getElementById("canvas")');
+  expect(source).toContain('window.createPrintTextureCanvas()');
+  expect(source).toContain('El editor 2D todavía no ha preparado el diseño para impresión.');
   expect(source).toContain('new THREE.CanvasTexture(getEditorArtworkCanvas())');
   expect(source).toContain('window.addEventListener("printstudio:designchange"');
   expect(source).toContain('decal.material.map.image = artwork');
