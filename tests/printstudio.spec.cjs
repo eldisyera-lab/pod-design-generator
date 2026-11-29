@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 
-test('PrintStudio loads the 2D editor and the new product simulator without the retired GLB viewer', async ({ page }) => {
+test('PrintStudio loads the 2D editor and product simulator; the separate GLB viewer stays hidden until selected', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await page.goto('http://127.0.0.1:4173', { waitUntil: 'networkidle' });
@@ -8,8 +8,12 @@ test('PrintStudio loads the 2D editor and the new product simulator without the 
   await expect(page.locator('#productPreviewCanvas')).toBeVisible();
   await expect(page.locator('#viewTab3d')).toContainText('Vista del producto');
   await expect(page.locator('#viewTab2d')).toContainText('Diseño 2D');
-  await expect(page.locator('#threePreview')).toHaveCount(0);
-  await expect(page.locator('#modelFile')).toHaveCount(0);
+  await expect(page.locator('#real3dPanel')).toBeHidden();
+  await expect(page.locator('#threePreview')).toBeAttached();
+  await expect(page.locator('#threePreview')).toBeHidden();
+  await expect(page.locator('#modelFile')).toBeAttached();
+  await expect(page.locator('#modelFile')).toBeHidden();
+  await expect(page.locator('#threeControlsPanel')).toBeHidden();
   await page.locator('#viewTab2d').click();
   await page.locator('#addText').click();
   await expect(page.locator('#selectionTools')).toBeVisible();
