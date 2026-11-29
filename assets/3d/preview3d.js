@@ -84,8 +84,24 @@ function materialLabel(value){const raw=String(value||"Malla");return window.pri
  }
 window.addEventListener("printstudio:languagechange",()=>{if(root)populateMaterials()});
 function selectedMaterialEntries(){const idx=Number(materialSelect.value);return idx<0?materials:materials[idx]?[materials[idx]]:[]}
-function syncMaterialColor(){const entry=selectedMaterialEntries().find(x=>x.material?.color);if(entry)colorInput.value=entry.material.userData?.printStudioGarmentColor||("#"+entry.material.color.getHexString())}
-function syncMaterialControls(){const entries=selectedMaterialEntries();const texturedAtlas=Boolean(root&&materials.length===1&&entries.length===1&&entries[0].material?.map);const hasSafeMask=Boolean(entries[0]?.material?.userData?.printStudioTextileMask);colorInput.disabled=texturedAtlas&&!hasSafeMask;colorInput.title=colorInput.disabled?"No se ha podido identificar una zona textil segura en este GLB.":"El cambio se aplica al material o a la máscara textil detectada; piel y cabello permanecen protegidos.";return texturedAtlas&&!hasSafeMask}
+function namedGarmentMeshes(){return meshes.filter(mesh=>/^cloth_(tshirt|t_shirt|shirt|hoodie|sweatshirt)$/i.test((mesh.name||"").trim()))}
+function garmentMaterialEntries(){const garmentSet=new Set(namedGarmentMeshes());return materials.filter(entry=>garmentSet.has(entry.mesh))}
+function syncMaterialColor(){const garmentEntries=garmentMaterialEntries(),entries=garmentEntries.length?garmentEntries:selectedMaterialEntries();const entry=entries.find(x=>x.material?.color);if(entry)colorInput.value=entry.material.userData?.printStudioGarmentColor||("#"+entry.material.color.getHexString())}
+function syncMaterialControls(){const garmentEntries=garmentMaterialEntries();if(garmentEntries.length){colorInput.disabled=false;colorInput.title="El color se aplica solo a la malla de la prenda identificada; las demás partes del personaje permanecen intactas.";return false}const entries=selectedMaterialEntries();const texturedAtlas=Boolean(root&&materials.length===1&&entries.length===1&&entries[0].material?.map);const hasSafeMask=Boolean(entries[0]?.material?.userData?.printStudioTextileMask);colorInput.disabled=texturedAtlas&&!hasSafeMask;colorInput.title=colorInput.disabled?"No se ha podido identificar una zona textil segura en este GLB.":"El cambio se aplica al material o a la máscara textil detectada; piel y cabello permanecen protegidos.";return texturedAtlas&&!hasSafeMask}
+function neutralizeGarmentTexture(entry){
+ const material=entry.material,mesh=entry.mesh,sourceMap=material.userData.printStudioOriginalMap||(material.userData.printStudioOriginalMap=material.map);
+ if(!sourceMap?.image||!mesh?.geometry?.attributes?.uv)return false;
+ if(material.userData.printStudioNeutralMap){material.map=material.userData.printStudioNeutralMap;return true}
+ const image=sourceMap.image,w=image.width||image.videoWidth,h=image.height||image.videoHeight;if(!w||!h)return false;
+ const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(image,0,0,w,h);
+ const pixels=ctx.getImageData(0,0,w,h),data=pixels.data,uv=mesh.geometry.attributes.uv,index=mesh.geometry.index,position=mesh.geometry.attributes.position,faceCount=(index?index.count:position.count)/3;
+ const mask=document.createElement("canvas");mask.width=w;mask.height=h;const mc=mask.getContext("2d");mc.fillStyle="#fff";
+ const vertexAt=(face,corner)=>index?index.getX(face*3+corner):face*3+corner;
+ for(let face=0;face<faceCount;face++){const a=vertexAt(face,0),b=vertexAt(face,1),c=vertexAt(face,2);mc.beginPath();mc.moveTo(uv.getX(a)*w,(1-uv.getY(a))*h);mc.lineTo(uv.getX(b)*w,(1-uv.getY(b))*h);mc.lineTo(uv.getX(c)*w,(1-uv.getY(c))*h);mc.closePath();mc.fill()}
+ const maskData=mc.getImageData(0,0,w,h).data;
+ for(let i=0;i<data.length;i+=4){if(maskData[i+3]===0)continue;const gray=Math.round(.2126*data[i]+.7152*data[i+1]+.0722*data[i+2]);data[i]=data[i+1]=data[i+2]=gray}
+ ctx.putImageData(pixels,0,0);const neutral=sourceMap.clone();neutral.image=canvas;neutral.needsUpdate=true;neutral.colorSpace=THREE.SRGBColorSpace;material.userData.printStudioNeutralMap=neutral;material.map=neutral;material.needsUpdate=true;return true
+}
 function isTextilePixel(r,g,b){
  const hi=Math.max(r,g,b),lo=Math.min(r,g,b),sat=hi?((hi-lo)/hi):0,lum=.2126*r+.7152*g+.0722*b;
  return sat<.18&&lum>28&&lum<220;
@@ -160,7 +176,7 @@ function recolorTexturedGarment(material,hex){
  say("Color de ropa aplicado mediante máscara de textura: "+Math.round(changed/(w*h)*100)+"% del atlas. Piel y cabello conservan su textura original.");
  return true;
 }
-function recolor(hex){if(!root)return;const entries=selectedMaterialEntries();const onlyOneTexturedMaterial=materials.length===1&&entries.length===1&&Boolean(entries[0].material?.map);if(onlyOneTexturedMaterial){if(!recolorTexturedGarment(entries[0].material,hex)){colorInput.disabled=true;return}colorInput.disabled=false;return}const c=new THREE.Color(hex);entries.forEach(entry=>{const m=entry.material;if(m.color){m.color.copy(c);m.needsUpdate=true}})}
+function recolor(hex){if(!root)return;const garmentEntries=garmentMaterialEntries();if(garmentEntries.length){const c=new THREE.Color(hex);let applied=0;garmentEntries.forEach(entry=>{const m=entry.material;if(!m?.color)return;if(m.map&&!neutralizeGarmentTexture(entry))return;m.color.copy(c);m.userData.printStudioGarmentColor=hex;m.needsUpdate=true;applied++});if(applied)say("Color aplicado únicamente a la prenda: "+garmentEntries.map(entry=>entry.mesh.name).join(", ")+".");else say("No se pudo preparar la textura de la prenda para cambiar su color.");return}const entries=selectedMaterialEntries();const onlyOneTexturedMaterial=materials.length===1&&entries.length===1&&Boolean(entries[0].material?.map);if(onlyOneTexturedMaterial){if(!recolorTexturedGarment(entries[0].material,hex)){colorInput.disabled=true;return}colorInput.disabled=false;return}const c=new THREE.Color(hex);entries.forEach(entry=>{const m=entry.material;if(m.color){m.color.copy(c);m.needsUpdate=true}})}
 function printArtwork(){return typeof window.createPrintTextureCanvas==="function"?window.createPrintTextureCanvas():canvas}
 function tex(){let artwork=printArtwork(),t=new THREE.CanvasTexture(artwork);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=renderer.capabilities.getMaxAnisotropy();t.needsUpdate=true;return t}
 function place(x,y){
