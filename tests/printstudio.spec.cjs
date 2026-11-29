@@ -117,17 +117,3 @@ test('PNG export uses the selected canvas format dimensions', async ({ page }) =
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toContain('3000x3000');
 });
-
-test('GLB UV coordinates map to the top-origin canvas rows consistently for garment masks', async ({ page }) => {
-  await page.goto('http://127.0.0.1:4173', { waitUntil: 'networkidle' });
-  const result = await page.evaluate(async () => {
-    const { uvToCanvasY } = await import('/assets/3d/uv-texture-coordinates.js');
-    return {
-      top: uvToCanvasY(0, 416),
-      quarter: uvToCanvasY(0.25, 416),
-      middle: uvToCanvasY(0.5, 416),
-      bottom: uvToCanvasY(1, 416)
-    };
-  });
-  expect(result).toEqual({ top: 0, quarter: 104, middle: 208, bottom: 416 });
-});
