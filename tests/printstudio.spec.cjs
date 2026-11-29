@@ -132,6 +132,9 @@ test('dedicated male-avatar viewer is wired and fails closed for unknown GLB str
   expect(source).toContain('buildGarmentUvMask');
   expect(source).toContain('document.getElementById("canvas")');
   expect(source).toContain('new THREE.CanvasTexture(getEditorArtworkCanvas())');
+  expect(source).toContain('window.addEventListener("printstudio:designchange"');
+  expect(source).toContain('decal.material.map.image = artwork');
+  expect(source).toContain('cropped.printScale');
   expect(source).not.toContain('printTargets = allMeshes');
   expect(source).not.toContain('meshes.slice()');
   await expect(page.locator('#real3dPanel')).toBeHidden();
