@@ -108,7 +108,7 @@ function neutralizeGarmentTexture(entry){
  for(let i=0;i<data.length;i+=4){
   if(maskData[i+3]===0)continue;
   const gray=.2126*data[i]+.7152*data[i+1]+.0722*data[i+2];
-  const shade=Math.max(.70,Math.min(1,(.90+(gray-meanLuminance)/130)));
+  const shade=Math.max(.76,Math.min(1,(.98+(gray-meanLuminance)/180)));
   const value=Math.round(shade*255);
   data[i]=data[i+1]=data[i+2]=value;
  }
