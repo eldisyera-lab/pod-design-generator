@@ -251,14 +251,23 @@ function applyGarmentColor(hex) {
 }
 
 function getEditorArtworkCanvas() {
-  // The current 2D editor owns this canvas directly; do not assume an API
-  // function that the editor does not expose.
-  const artwork = typeof window.createPrintTextureCanvas === "function"
-    ? window.createPrintTextureCanvas()
-    : document.getElementById("canvas");
-  if (!artwork || !artwork.width || !artwork.height) {
-    throw new Error("No se pudo obtener el lienzo de diseño 2D.");
+  // The editor exports a cropped transparent canvas containing artwork only.
+  // Never project an empty 1x1 placeholder onto the garment.
+  if (typeof window.createPrintTextureCanvas !== "function") {
+    throw new Error("El editor 2D todavía no ha preparado el diseño para impresión.");
   }
+  const artwork = window.createPrintTextureCanvas();
+  if (!artwork || !artwork.width || !artwork.height || (artwork.width === 1 && artwork.height === 1)) {
+    throw new Error("El lienzo 2D no contiene ningún elemento para estampar.");
+  }
+  const context = artwork.getContext("2d", { willReadFrequently: true });
+  if (!context) throw new Error("No se pudo leer el diseño transparente del lienzo 2D.");
+  const pixels = context.getImageData(0, 0, artwork.width, artwork.height).data;
+  let visiblePixel = false;
+  for (let i = 3; i < pixels.length; i += 4) {
+    if (pixels[i] > 0) { visiblePixel = true; break; }
+  }
+  if (!visiblePixel) throw new Error("El diseño está completamente transparente y no se puede estampar.");
   return artwork;
 }
 function artworkTexture() {
