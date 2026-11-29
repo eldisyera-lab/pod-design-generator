@@ -541,6 +541,72 @@ saveButton?.addEventListener("click", async () => {
   }
 });
 refreshLibrary();
+
+function bytesToBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+  }
+  return btoa(binary);
+}
+function base64ToBytes(value) {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+  return bytes.buffer;
+}
+document.getElementById("exportModelLibrary")?.addEventListener("click", async () => {
+  try {
+    const models = await libraryAction("all");
+    const payload = models.map(model => ({
+      id: model.id, name: model.name, category: model.category,
+      fileName: model.fileName, savedAt: model.savedAt,
+      glb: bytesToBase64(model.buffer)
+    }));
+    const blob = new Blob([JSON.stringify({ format: "PrintStudio-3D-Library", version: 1, models: payload })], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "PrintStudio-biblioteca-3D.json";
+    anchor.click();
+    URL.revokeObjectURL(url);
+    librarySay("Copia de seguridad de la biblioteca exportada.");
+  } catch (error) {
+    console.error(error);
+    librarySay("No se pudo exportar la biblioteca.");
+  }
+});
+document.getElementById("importModelLibrary")?.addEventListener("change", async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (data.format !== "PrintStudio-3D-Library" || !Array.isArray(data.models)) {
+      throw new Error("Formato de biblioteca no válido.");
+    }
+    for (const model of data.models) {
+      if (!model.name || !model.glb) continue;
+      await libraryAction("put", {
+        id: model.id || String(Date.now() + Math.random()),
+        name: model.name,
+        category: model.category || "other",
+        fileName: model.fileName || model.name + ".glb",
+        buffer: base64ToBytes(model.glb),
+        savedAt: model.savedAt || Date.now()
+      });
+    }
+    await refreshLibrary();
+    librarySay("Biblioteca 3D importada. Los modelos se validan al cargarlos.");
+  } catch (error) {
+    console.error(error);
+    librarySay("No se pudo importar la biblioteca. Comprueba el archivo JSON.");
+  } finally {
+    event.target.value = "";
+  }
+});
+
 window.addEventListener("resize", resize);
 window.addEventListener("printstudio:languagechange", () => {
   if (status.dataset.message) say(status.dataset.message);
