@@ -118,15 +118,29 @@ test('PNG export uses the selected canvas format dimensions', async ({ page }) =
   expect(download.suggestedFilename()).toContain('3000x3000');
 });
 
-test('GLB garment UV masks invert vertical UV coordinates for canvas atlas pixels', async ({ page }) => {
+test('dedicated male-avatar viewer is wired and fails closed for unknown GLB structures', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
   await page.goto('http://127.0.0.1:4173', { waitUntil: 'networkidle' });
-  const response = await page.request.get('http://127.0.0.1:4173/assets/3d/preview3d.js');
+  const response = await page.request.get('http://127.0.0.1:4173/assets/3d/preview3d-avatar.js');
   expect(response.ok()).toBeTruthy();
   const source = await response.text();
-  expect(source).toContain('uv.getX(a)*w,(1-uv.getY(a))*h');
-  expect(source).toContain('Math.floor((1-v)*h)');
-  expect(source).toContain('Math.floor((1-centerV)*h)');
-  expect(source).toContain('maskContext.moveTo(ua*w,(1-va)*h)');
-  expect(source).not.toContain('uv.getX(a)*w,uv.getY(a)*h');
-  expect(source).not.toContain('Math.floor(v*h)');
+  expect(source).toContain('object.name === "Body"');
+  expect(source).toContain('object.name === "Cloth_tshirt"');
+  expect(source).toContain('material.name !== "Cloth_tshirt"');
+  expect(source).toContain('raycaster.intersectObject(garment, false)');
+  expect(source).toContain('buildGarmentUvMask');
+  expect(source).not.toContain('printTargets = allMeshes');
+  expect(source).not.toContain('meshes.slice()');
+  await expect(page.locator('#real3dPanel')).toBeHidden();
+  expect(pageErrors).toEqual([]);
+});
+
+test('legacy viewer is preserved as a rollback file but is no longer the active entry point', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173', { waitUntil: 'networkidle' });
+  const html = await page.content();
+  expect(html).toContain('assets/3d/preview3d-avatar.js');
+  expect(html).not.toContain('src="assets/3d/preview3d.js"');
+  const legacy = await page.request.get('http://127.0.0.1:4173/assets/3d/preview3d.js');
+  expect(legacy.ok()).toBeTruthy();
 });
