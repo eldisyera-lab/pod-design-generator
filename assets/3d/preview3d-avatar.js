@@ -324,20 +324,33 @@ function placeArtwork(clientX, clientY) {
     say("No se pudo proyectar el diseño sobre la camiseta.");
   }
 }
+function refreshArtworkTexture() {
+  if (!decals.length) return false;
+  const artwork = getEditorArtworkCanvas();
+  for (const decal of decals) {
+    if (!decal.material.map) {
+      decal.material.map = artworkTexture();
+    } else {
+      // Reuse the GPU texture object while refreshing its transparent canvas source.
+      decal.material.map.image = artwork;
+      decal.material.map.needsUpdate = true;
+    }
+    decal.material.needsUpdate = true;
+  }
+  return true;
+}
 function updateArtwork() {
   if (!decals.length) {
     say("Coloca primero el estampado haciendo clic sobre la camiseta.");
     return;
   }
-  const texture = artworkTexture();
-  const old = new Set();
-  for (const decal of decals) {
-    if (decal.material.map) old.add(decal.material.map);
-    decal.material.map = texture;
-    decal.material.needsUpdate = true;
+  try {
+    refreshArtworkTexture();
+    say("Estampado actualizado desde el lienzo 2D.");
+  } catch (error) {
+    console.error(error);
+    say("No se pudo actualizar el estampado desde el lienzo 2D.");
   }
-  old.forEach(item => { if (item !== texture) item.dispose(); });
-  say("Estampado actualizado desde el lienzo 2D.");
 }
 
 function loadGlbBuffer(buffer, name) {
@@ -424,6 +437,11 @@ materialSelect.addEventListener("change", () => {
   }
 });
 document.getElementById("updatePrintBtn").addEventListener("click", updateArtwork);
+window.addEventListener("printstudio:designchange", () => {
+  if (!decals.length) return;
+  try { refreshArtworkTexture(); }
+  catch (error) { console.error("No se pudo refrescar el diseño 2D en el visor 3D.", error); }
+});
 document.getElementById("reset3d").addEventListener("click", () => {
   if (!root) return say("Carga primero el modelo masculino.");
   fitModel();
