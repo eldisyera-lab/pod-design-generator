@@ -1,1 +1,0 @@
-// glTF UV v=0 addresses the top row of the image. Keep every canvas mask and pixel sample on that same origin.\nexport function uvToCanvasY(v, height) {\n  return v * height;\n}\n

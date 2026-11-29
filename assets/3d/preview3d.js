@@ -1,7 +1,6 @@
 import * as THREE from "../vendor/three.module.min.js";
 import {GLTFLoader} from "./loaders/GLTFLoader.js";
 import {DecalGeometry} from "./geometries/DecalGeometry.js";
-import {uvToCanvasY} from "./uv-texture-coordinates.js";
 const host=document.getElementById("threePreview"),canvas=document.getElementById("canvas"),fileInput=document.getElementById("modelFile"),colorInput=document.getElementById("garmentColor"),sizeInput=document.getElementById("printSize"),status=document.getElementById("threeStatus");
 const materialSelect=document.getElementById("materialSelect");
 const scene=new THREE.Scene();scene.background=new THREE.Color("#202a38");
