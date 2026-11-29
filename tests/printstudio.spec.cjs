@@ -152,3 +152,54 @@ test('legacy viewer is preserved as a rollback file but is no longer the active 
   const legacy = await page.request.get('http://127.0.0.1:4173/assets/3d/preview3d.js');
   expect(legacy.ok()).toBeTruthy();
 });
+
+
+test('skinned-shirt decal source snapshots bone-deformed vertices without mutating the GLB geometry', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173', { waitUntil: 'networkidle' });
+  const result = await page.evaluate(async () => {
+    const THREE = await import('/assets/vendor/three.module.min.js');
+    const { createDecalSourceMesh } = await import('/assets/3d/skinned-decal-source.js');
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute([
+      -1, 0, 0, 1, 0, 0, 0, 1, 0
+    ], 3));
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute([
+      0, 0, 1, 0, 0, 1, 0, 0, 1
+    ], 3));
+    geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute([
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    ], 4));
+    geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute([
+      1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0
+    ], 4));
+    geometry.setIndex([0, 1, 2]);
+
+    const material = new THREE.MeshBasicMaterial();
+    const mesh = new THREE.SkinnedMesh(geometry, material);
+    const bone = new THREE.Bone();
+    mesh.add(bone);
+    const skeleton = new THREE.Skeleton([bone]);
+    mesh.bind(skeleton);
+    bone.rotation.z = Math.PI / 2;
+    mesh.updateMatrixWorld(true);
+    skeleton.update();
+
+    const original = geometry.attributes.position.getX(0);
+    const source = createDecalSourceMesh(mesh);
+    const deformed = source.mesh.geometry.attributes.position.getX(0);
+    const normalCount = source.mesh.geometry.attributes.normal.count;
+    source.dispose();
+    return {
+      isSkinned: mesh.isSkinnedMesh,
+      original,
+      deformed,
+      normalCount,
+      sourceUnchanged: geometry.attributes.position.getX(0) === original
+    };
+  });
+
+  expect(result.isSkinned).toBeTruthy();
+  expect(Math.abs(result.deformed - result.original)).toBeGreaterThan(0.5);
+  expect(result.normalCount).toBe(3);
+  expect(result.sourceUnchanged).toBeTruthy();
+});
