@@ -1,6 +1,7 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { GLTFLoader } from "./loaders/GLTFLoader.js";
 import { DecalGeometry } from "./geometries/DecalGeometry.js";
+import { createDecalSourceMesh } from "./skinned-decal-source.js";
 
 /*
  * PrintStudio Avatar Viewer
@@ -296,15 +297,39 @@ function placeArtwork(clientX, clientY) {
     say("No se pudo determinar la superficie de la camiseta.");
     return;
   }
-  const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize();
-  const orientation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
-  const euler = new THREE.Euler().setFromQuaternion(orientation);
   const artwork = getEditorArtworkCanvas();
   const width = Number(sizeInput.value || 0.7) * (Number(artwork.printScale) || 1);
   const height = width * (artwork.height / artwork.width);
+  let projectionSource = null;
   try {
+    // DecalGeometry reads raw BufferGeometry positions. Snapshot the current
+    // bone-deformed pose so its projector matches the visible skinned shirt.
+    projectionSource = createDecalSourceMesh(garment);
+    const projectionMesh = projectionSource.mesh;
+    const faceIndex = hit.faceIndex;
+    if (faceIndex === undefined || faceIndex === null) {
+      throw new Error("No se pudo identificar el triángulo de la camiseta.");
+    }
+    const position = projectionMesh.geometry.attributes.position;
+    const index = projectionMesh.geometry.index;
+    const vertexAt = corner => index
+      ? index.getX(faceIndex * 3 + corner)
+      : faceIndex * 3 + corner;
+    const a = new THREE.Vector3().fromBufferAttribute(position, vertexAt(0));
+    const b = new THREE.Vector3().fromBufferAttribute(position, vertexAt(1));
+    const c = new THREE.Vector3().fromBufferAttribute(position, vertexAt(2));
+    const normal = new THREE.Vector3().subVectors(b, a)
+      .cross(new THREE.Vector3().subVectors(c, a))
+      .normalize()
+      .transformDirection(projectionMesh.matrixWorld)
+      .normalize();
+    if (!Number.isFinite(normal.x + normal.y + normal.z) || normal.lengthSq() < 0.5) {
+      throw new Error("No se pudo calcular la normal de la superficie deformada.");
+    }
+    const orientation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+    const euler = new THREE.Euler().setFromQuaternion(orientation);
     const geometry = new DecalGeometry(
-      garment,
+      projectionMesh,
       hit.point.clone().addScaledVector(normal, 0.002),
       euler,
       new THREE.Vector3(width, height, Math.max(0.025, width * 0.18))
@@ -331,6 +356,8 @@ function placeArtwork(clientX, clientY) {
   } catch (error) {
     console.error(error);
     say("No se pudo proyectar el diseño sobre la camiseta.");
+  } finally {
+    projectionSource?.dispose();
   }
 }
 function refreshArtworkTexture() {
