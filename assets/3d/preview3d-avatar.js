@@ -250,11 +250,19 @@ function applyGarmentColor(hex) {
   say("Color aplicado únicamente a Cloth_tshirt. El cuerpo y las demás prendas conservan sus materiales originales.");
 }
 
-function artworkTexture() {
-  if (typeof window.createPrintTextureCanvas !== "function") {
-    throw new Error("No se pudo obtener el diseño transparente del lienzo 2D.");
+function getEditorArtworkCanvas() {
+  // The current 2D editor owns this canvas directly; do not assume an API
+  // function that the editor does not expose.
+  const artwork = typeof window.createPrintTextureCanvas === "function"
+    ? window.createPrintTextureCanvas()
+    : document.getElementById("canvas");
+  if (!artwork || !artwork.width || !artwork.height) {
+    throw new Error("No se pudo obtener el lienzo de diseño 2D.");
   }
-  const texture = new THREE.CanvasTexture(window.createPrintTextureCanvas());
+  return artwork;
+}
+function artworkTexture() {
+  const texture = new THREE.CanvasTexture(getEditorArtworkCanvas());
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
   texture.needsUpdate = true;
@@ -282,7 +290,7 @@ function placeArtwork(clientX, clientY) {
   const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize();
   const orientation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
   const euler = new THREE.Euler().setFromQuaternion(orientation);
-  const artwork = window.createPrintTextureCanvas();
+  const artwork = getEditorArtworkCanvas();
   const width = Number(sizeInput.value || 0.7) * (Number(artwork.printScale) || 1);
   const height = width * (artwork.height / artwork.width);
   try {
