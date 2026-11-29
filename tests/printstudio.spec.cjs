@@ -120,7 +120,7 @@ test('PNG export uses the selected canvas format dimensions', async ({ page }) =
 
 test('GLB garment UV masks use the atlas top-origin coordinates consistently', async ({ page }) => {
   await page.goto('http://127.0.0.1:4173', { waitUntil: 'networkidle' });
-  const response = await page.request.get('/assets/3d/preview3d.js');
+  const response = await page.request.get('http://127.0.0.1:4173/assets/3d/preview3d.js');
   expect(response.ok()).toBeTruthy();
   const source = await response.text();
   expect(source).toContain('uv.getX(a)*w,uv.getY(a)*h');
