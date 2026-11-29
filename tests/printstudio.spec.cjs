@@ -117,3 +117,16 @@ test('PNG export uses the selected canvas format dimensions', async ({ page }) =
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toContain('3000x3000');
 });
+
+test('GLB garment UV masks use the atlas top-origin coordinates consistently', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173', { waitUntil: 'networkidle' });
+  const response = await page.request.get('/assets/3d/preview3d.js');
+  expect(response.ok()).toBeTruthy();
+  const source = await response.text();
+  expect(source).toContain('uv.getX(a)*w,uv.getY(a)*h');
+  expect(source).toContain('Math.floor(v*h)');
+  expect(source).toContain('Math.floor(centerV*h)');
+  expect(source).toContain('maskContext.moveTo(ua*w,va*h)');
+  expect(source).not.toContain('(1-uv.getY(a))*h');
+  expect(source).not.toContain('Math.floor((1-v)*h)');
+});

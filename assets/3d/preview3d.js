@@ -97,7 +97,7 @@ function neutralizeGarmentTexture(entry){
  const pixels=ctx.getImageData(0,0,w,h),data=pixels.data,uv=mesh.geometry.attributes.uv,index=mesh.geometry.index,position=mesh.geometry.attributes.position,faceCount=(index?index.count:position.count)/3;
  const mask=document.createElement("canvas");mask.width=w;mask.height=h;const mc=mask.getContext("2d");mc.fillStyle="#fff";
  const vertexAt=(face,corner)=>index?index.getX(face*3+corner):face*3+corner;
- for(let face=0;face<faceCount;face++){const a=vertexAt(face,0),b=vertexAt(face,1),c=vertexAt(face,2);mc.beginPath();mc.moveTo(uv.getX(a)*w,(1-uv.getY(a))*h);mc.lineTo(uv.getX(b)*w,(1-uv.getY(b))*h);mc.lineTo(uv.getX(c)*w,(1-uv.getY(c))*h);mc.closePath();mc.fill()}
+ for(let face=0;face<faceCount;face++){const a=vertexAt(face,0),b=vertexAt(face,1),c=vertexAt(face,2);mc.beginPath();mc.moveTo(uv.getX(a)*w,uv.getY(a)*h);mc.lineTo(uv.getX(b)*w,uv.getY(b)*h);mc.lineTo(uv.getX(c)*w,uv.getY(c)*h);mc.closePath();mc.fill()}
  const maskData=mc.getImageData(0,0,w,h).data;
  let luminanceSum=0,luminanceCount=0;
  for(let i=0;i<data.length;i+=4){if(maskData[i+3]===0)continue;const gray=.2126*data[i]+.7152*data[i+1]+.0722*data[i+2];luminanceSum+=gray;luminanceCount++}
@@ -130,7 +130,7 @@ function buildTextileSurface(sourceMesh,material){
  const index=geometry.index,faceCount=(index?index.count:pos.count)/3,positions=[],normals=[],uvs=[],maskCanvas=document.createElement("canvas");maskCanvas.width=w;maskCanvas.height=h;const maskContext=maskCanvas.getContext("2d");maskContext.fillStyle="#fff";
  const vertexAt=(face,corner)=>index?index.getX(face*3+corner):face*3+corner;
  const sampleIsTextile=vertex=>{
-  const u=uv.getX(vertex),v=uv.getY(vertex),x=Math.max(0,Math.min(w-1,Math.floor(u*w))),y=Math.max(0,Math.min(h-1,Math.floor((1-v)*h))),p=(y*w+x)*4;
+  const u=uv.getX(vertex),v=uv.getY(vertex),x=Math.max(0,Math.min(w-1,Math.floor(u*w))),y=Math.max(0,Math.min(h-1,Math.floor(v*h))),p=(y*w+x)*4;
   return isTextilePixel(pixels[p],pixels[p+1],pixels[p+2]);
  };
  let selectedFaces=0;
@@ -138,12 +138,12 @@ function buildTextileSurface(sourceMesh,material){
   const a=vertexAt(face,0),b=vertexAt(face,1),d=vertexAt(face,2);
   const ua=uv.getX(a),va=uv.getY(a),ub=uv.getX(b),vb=uv.getY(b),ud=uv.getX(d),vd=uv.getY(d);
   const allCornersTextile=sampleIsTextile(a)&&sampleIsTextile(b)&&sampleIsTextile(d);
-  const centerU=(ua+ub+ud)/3,centerV=(va+vb+vd)/3,cx=Math.max(0,Math.min(w-1,Math.floor(centerU*w))),cy=Math.max(0,Math.min(h-1,Math.floor((1-centerV)*h))),cp=(cy*w+cx)*4;
+  const centerU=(ua+ub+ud)/3,centerV=(va+vb+vd)/3,cx=Math.max(0,Math.min(w-1,Math.floor(centerU*w))),cy=Math.max(0,Math.min(h-1,Math.floor(centerV*h))),cp=(cy*w+cx)*4;
   const centerTextile=isTextilePixel(pixels[cp],pixels[cp+1],pixels[cp+2]);
   // Conservative boundary rule: require all three UV corners and the triangle center to be textile.
   if(!allCornersTextile||!centerTextile)continue;
   selectedFaces++;
-  maskContext.beginPath();maskContext.moveTo(ua*w,(1-va)*h);maskContext.lineTo(ub*w,(1-vb)*h);maskContext.lineTo(ud*w,(1-vd)*h);maskContext.closePath();maskContext.fill();
+  maskContext.beginPath();maskContext.moveTo(ua*w,va*h);maskContext.lineTo(ub*w,vb*h);maskContext.lineTo(ud*w,vd*h);maskContext.closePath();maskContext.fill();
   for(const vertex of [a,b,d]){
    positions.push(pos.getX(vertex),pos.getY(vertex),pos.getZ(vertex));
    if(norm)normals.push(norm.getX(vertex),norm.getY(vertex),norm.getZ(vertex));
