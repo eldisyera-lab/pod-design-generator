@@ -135,6 +135,8 @@ test('dedicated male-avatar viewer is wired and fails closed for unknown GLB str
   expect(source).toContain('window.addEventListener("printstudio:designchange"');
   expect(source).toContain('decal.material.map.image = artwork');
   expect(source).toContain('cropped.printScale');
+  expect(source).toContain('artwork.width === 1 && artwork.height === 1');
+  expect(source).toContain('El diseño está completamente transparente');
   expect(source).not.toContain('printTargets = allMeshes');
   expect(source).not.toContain('meshes.slice()');
   await expect(page.locator('#real3dPanel')).toBeHidden();
