@@ -125,11 +125,13 @@ test('dedicated male-avatar viewer is wired and fails closed for unknown GLB str
   const response = await page.request.get('http://127.0.0.1:4173/assets/3d/preview3d-avatar.js');
   expect(response.ok()).toBeTruthy();
   const source = await response.text();
-  expect(source).toContain('object.name === "Body"');
-  expect(source).toContain('object.name === "Cloth_tshirt"');
+  expect(source).toContain('mesh.name === "Body"');
+  expect(source).toContain('mesh.name === "Cloth_tshirt"');
   expect(source).toContain('material.name !== "Cloth_tshirt"');
   expect(source).toContain('raycaster.intersectObject(garment, false)');
   expect(source).toContain('buildGarmentUvMask');
+  expect(source).toContain('document.getElementById("canvas")');
+  expect(source).toContain('new THREE.CanvasTexture(getEditorArtworkCanvas())');
   expect(source).not.toContain('printTargets = allMeshes');
   expect(source).not.toContain('meshes.slice()');
   await expect(page.locator('#real3dPanel')).toBeHidden();
